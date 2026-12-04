@@ -28,9 +28,9 @@ namespace saudio {
 		 * setting up the Device */
 		struct Config
 		{
-			Format decodeFormat = Format::f32;
-			uint32_t decodeChannels = 0;
-			uint32_t decodeSampleRate = 48000;
+			Format playbackFormat = Format::f32;
+			uint32_t playbackChannels = 2;
+			uint32_t sampleRate = 48000;
 		};
 
 		/** Class IDeviceDataListener, it's the interface that should be
@@ -61,7 +61,8 @@ namespace saudio {
 		std::vector<IDeviceDataListener*> mDeviceDataListeners;
 
 	public:		// Functions
-		/** Creates a new Device
+		/** Creates a new Device. After being created the device will be stopped
+		 * @see start()
 		 *
 		 * @param	info the DeviceInfo of the Device to create
 		 * @param	config the parameters of the Device to create */
@@ -73,6 +74,12 @@ namespace saudio {
 		/** @return	true if the Device was created successfully,
 		 *			false otherwise */
 		bool good();
+
+		/** Returns the DeviceInfo of the current Device
+		 *
+		 * @param	deviceInfo the DeviceInfo of the Device (return parameter)
+		 * @return	true on success, false otherwise */
+		bool getDeviceInfo(DeviceInfo& deviceInfo) const;
 
 		/** @return	a pointer to the miniaudio Device, if available */
 		ma_device* getMADevice();
@@ -89,6 +96,14 @@ namespace saudio {
 		 * @param	listener the IDeviceDataListener that won¡t longer be
 		 *			notified on new Device data */
 		void removeDeviceDataListener(IDeviceDataListener* listener);
+
+		/** Starts the device
+		 *
+		 * @return	true on success, false otherwise */
+		bool start();
+
+		/** Stops the device */
+		void stop();
 
 		/** @return	the DeviceInfos of all the Devices that can be used */
 		static std::vector<DeviceInfo> getDeviceInfos();

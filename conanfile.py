@@ -4,7 +4,7 @@ from conan.tools.cmake import cmake_layout, CMake, CMakeToolchain, CMakeDeps
 
 class SombraAudioConan(ConanFile):
 	name = "sombra-audio"
-	version = "v1.0.0"
+	version = "v1.1.0"
 	license = "MIT"
 	author = "Zalez95"
 	settings = "os", "compiler", "build_type", "arch"

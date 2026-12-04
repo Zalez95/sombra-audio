@@ -34,16 +34,16 @@ namespace saudio {
 		ma_device_config deviceConfig;
 		deviceConfig = ma_device_config_init(ma_device_type_playback);
 		deviceConfig.playback.pDeviceID = deviceId;
-		deviceConfig.playback.format = toMAFormat(config.decodeFormat);
-		deviceConfig.playback.channels = config.decodeChannels;
-		deviceConfig.sampleRate = config.decodeSampleRate;
+		deviceConfig.playback.format = toMAFormat(config.playbackFormat);
+		deviceConfig.playback.channels = config.playbackChannels;
+		deviceConfig.sampleRate = config.sampleRate;
 		deviceConfig.dataCallback = &maDeviceDataCallback;
 		deviceConfig.pUserData = this;
 
 		mDevice = std::make_unique<ma_device>();
 		result = ma_device_init(Context::getMAContext(), &deviceConfig, mDevice.get());
 		if (result != MA_SUCCESS) {
-			SAUDIO_ERROR_LOG << "Failed to initialize the device \"" << info.name << "\"";
+			SAUDIO_ERROR_LOG << "Failed to initialize the Device \"" << info.name << "\"";
 			mDevice = nullptr;
 			return;
 		}
@@ -65,6 +65,21 @@ namespace saudio {
 	bool Device::good()
 	{
 		return (mDevice != nullptr);
+	}
+
+
+	bool Device::getDeviceInfo(DeviceInfo& deviceInfo) const
+	{
+		ma_device_info maDeviceInfo = {};
+		ma_result result = ma_device_get_info(mDevice.get(), mDevice->type, &maDeviceInfo);
+		if (result != MA_SUCCESS) {
+			return false;
+		}
+
+		deviceInfo.name = maDeviceInfo.name;
+		deviceInfo.isDefault = static_cast<bool>(maDeviceInfo.isDefault);
+
+		return true;
 	}
 
 
@@ -98,6 +113,32 @@ namespace saudio {
 		auto it = std::find(mDeviceDataListeners.begin(), mDeviceDataListeners.end(), listener);
 		if (it != mDeviceDataListeners.end()) {
 			mDeviceDataListeners.erase(it);
+		}
+	}
+
+
+	bool Device::start()
+	{
+		if (!good()) {
+			return false;
+		}
+
+		ma_result result = ma_device_start(mDevice.get());
+		if (result != MA_SUCCESS) {
+			SAUDIO_ERROR_LOG << "Failed to start the Device " << mDevice.get();
+			return false;
+		}
+
+		SAUDIO_DEBUG_LOG << "Started Device " << mDevice.get();
+		return true;
+	}
+
+
+	void Device::stop()
+	{
+		if (mDevice) {
+			ma_device_stop(mDevice.get());
+			SAUDIO_DEBUG_LOG << "Stopped Device " << mDevice.get();
 		}
 	}
 

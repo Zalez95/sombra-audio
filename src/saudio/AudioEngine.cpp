@@ -205,13 +205,13 @@ namespace saudio {
 	}
 
 
-	AudioEngine::AudioEngine(Device& device, const AudioEngine::Config& config) : mDevice(device)
+	AudioEngine::AudioEngine(const AudioEngine::Config& config)
 	{
 		ma_resource_manager_config resourceManagerConfig = ma_resource_manager_config_init();
 		resourceManagerConfig.pLog = static_cast<ma_log*>(Context::getMALog());
-		resourceManagerConfig.decodedFormat = toMAFormat(config.decodeFormat);
-		resourceManagerConfig.decodedChannels = config.decodeChannels;
-		resourceManagerConfig.decodedSampleRate = config.decodeSampleRate;
+		resourceManagerConfig.decodedFormat = toMAFormat(config.playbackFormat);
+		resourceManagerConfig.decodedChannels = config.playbackChannels;
+		resourceManagerConfig.decodedSampleRate = config.sampleRate;
 		if (config.vfs) {
 			mVFS = std::make_unique<MaVFS>(config.vfs);
 			resourceManagerConfig.pVFS = static_cast<ma_vfs*>(mVFS.get());
@@ -225,11 +225,15 @@ namespace saudio {
 			return;
 		}
 
+		SAUDIO_DEBUG_LOG << "Created ResourceManager " << mResourceManager.get();
+
 		ma_engine_config engineConfig = ma_engine_config_init();
 		engineConfig.pResourceManager = mResourceManager.get();
 		engineConfig.pContext = Context::getMAContext();
-		engineConfig.pDevice = mDevice.getMADevice();
+		engineConfig.noDevice = true;
 		engineConfig.listenerCount = 1;
+		engineConfig.channels = config.playbackChannels;
+		engineConfig.sampleRate = config.sampleRate;
 
 		mEngine = std::make_unique<ma_engine>();
 		result = ma_engine_init(&engineConfig, mEngine.get());
@@ -239,24 +243,21 @@ namespace saudio {
 			return;
 		}
 
-		if (!mDevice.addDeviceDataListener(this)) {
-			SAUDIO_ERROR_LOG << "Failed to add as a Device listener";
-			return;
-		}
+		SAUDIO_DEBUG_LOG << "Created Engine " << mEngine.get();
 	}
 
 
 	AudioEngine::~AudioEngine()
 	{
-		mDevice.removeDeviceDataListener(this);
-
 		if (mEngine) {
 			ma_engine_uninit(mEngine.get());
+			SAUDIO_DEBUG_LOG << "Deleted Engine " << mEngine.get();
 			mEngine = nullptr;
 		}
 
 		if (mResourceManager) {
 			ma_resource_manager_uninit(mResourceManager.get());
+			SAUDIO_DEBUG_LOG << "Deleted ResourceManager " << mResourceManager.get();
 			mResourceManager = nullptr;
 		}
 	}
@@ -265,12 +266,6 @@ namespace saudio {
 	bool AudioEngine::good()
 	{
 		return mEngine && mResourceManager;
-	}
-
-
-	Device& AudioEngine::getDevice() const
-	{
-		return mDevice;
 	}
 
 

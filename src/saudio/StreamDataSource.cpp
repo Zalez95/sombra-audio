@@ -30,6 +30,8 @@ namespace saudio {
 
 		std::size_t read(unsigned char* data, std::size_t size)
 		{
+			if (mData.empty() || (size == 0)) { return 0; }
+
 			std::size_t bytesRead = 0;
 			std::size_t rSize = std::min(size, mNumBytes);
 
@@ -56,26 +58,30 @@ namespace saudio {
 
 		std::size_t write(const unsigned char* data, std::size_t size)
 		{
+			if (mData.empty() || (size == 0)) { return 0; }
+
 			std::size_t bytesWritten = 0;
 			std::size_t wSize = std::min(size, mData.size() - mNumBytes);
 
 			// Copy to the last part of the circular buffer
-			std::size_t mNextByte = (mFirstByte + mNumBytes) % mData.size();
-			if (mFirstByte < mNextByte) {
-				std::size_t bytesToCopy = std::min(mData.size() - mNextByte, wSize);
-				std::memcpy(&mData[mNextByte], data, bytesToCopy);
+			std::size_t nextByte = (mFirstByte + mNumBytes) % mData.size();
+			if (mFirstByte <= nextByte) {
+				std::size_t bytesToCopy = std::min(mData.size() - nextByte, wSize);
+				std::memcpy(&mData[nextByte], data, bytesToCopy);
 
 				bytesWritten += bytesToCopy;
 				mNumBytes += bytesToCopy;
-				mNextByte = (mFirstByte + mNumBytes) % mData.size();
+				nextByte = (mFirstByte + mNumBytes) % mData.size();
 			}
 
 			// Copy to the first part of the circular buffer
 			std::size_t bytesToCopy = wSize - bytesWritten;
-			std::memcpy(&mData[mNextByte], data + bytesWritten, bytesToCopy);
+			if (bytesToCopy > 0) {
+				std::memcpy(&mData[nextByte], data + bytesWritten, bytesToCopy);
 
-			bytesWritten += bytesToCopy;
-			mNumBytes += bytesToCopy;
+				bytesWritten += bytesToCopy;
+				mNumBytes += bytesToCopy;
+			}
 
 			return bytesWritten;
 		};

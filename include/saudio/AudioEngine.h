@@ -42,9 +42,9 @@ namespace saudio {
 			 * audio files (the OS one by default) */
 			IVFS* vfs = nullptr;
 
-			Format decodeFormat = Format::f32;
-			uint32_t decodeChannels = 0;
-			uint32_t decodeSampleRate = 48000;
+			Format playbackFormat = Format::f32;
+			uint32_t playbackChannels = 2;
+			uint32_t sampleRate = 48000;
 		};
 	private:
 		struct MaVFS;
@@ -52,9 +52,6 @@ namespace saudio {
 	private:	// Attributes
 		/** The id of the single listener in @see mEngine */
 		static constexpr unsigned int kListenerIndex = 0;
-
-		/** The device used by the engine */
-		Device& mDevice;
 
 		/** A pointer to the ResourceManager */
 		std::unique_ptr<ma_resource_manager> mResourceManager;
@@ -68,9 +65,8 @@ namespace saudio {
 	public:		// Functions
 		/** Creates a new AudioEngine
 		 *
-		 * @param	device the device that will be used by the AudioEngine
 		 * @param	config the parameters of the new AudioEngine */
-		AudioEngine(Device& device, const Config& config);
+		AudioEngine(const Config& config);
 
 		/** Class destructor */
 		~AudioEngine();
@@ -78,9 +74,6 @@ namespace saudio {
 		/** @return	true if the AudioEngine was created successfully,
 		 *			false otherwise */
 		bool good();
-
-		/** @return	the Device used by the Engine */
-		Device& getDevice() const;
 
 		/** @return	a pointer to the miniaudio engine of the AudioEngine */
 		ma_engine* getMAEngine() const;

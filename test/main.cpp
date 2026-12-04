@@ -49,117 +49,142 @@ int main()
 		return -1;
 	}
 
-	saudio::Device::Config audioDeviceConfig;
-	std::unique_ptr<saudio::Device> device = nullptr;
-	for (const auto& deviceInfo : saudio::Device::getDeviceInfos()) {
-		if (deviceInfo.isDefault) {
-			device = std::make_unique<saudio::Device>(deviceInfo, audioDeviceConfig);
-			if (!device->good()) {
-				std::cerr << "Failed to create the Device" << std::endl;
-				saudio::Context::stop();
-				return -1;
+	std::unique_ptr<saudio::Device> device;
+	std::unique_ptr<saudio::AudioEngine> audioEngine;
+	std::unique_ptr<saudio::FileDataSource> dataSource;
+	std::unique_ptr<saudio::Sound> sound;
+
+	try {
+		saudio::Device::Config audioDeviceConfig;
+		for (const auto& deviceInfo : saudio::Device::getDeviceInfos()) {
+			if (deviceInfo.isDefault) {
+				device = std::make_unique<saudio::Device>(deviceInfo, audioDeviceConfig);
+				if (!device->good()) {
+					throw std::runtime_error("Failed to create the Device");
+				}
+				break;
 			}
-			break;
 		}
-	}
-	if (!device) {
-		std::cerr << "Default device not found" << std::endl;
-		saudio::Context::stop();
-		return -1;
-	}
+		if (!device) {
+			throw std::runtime_error("Default device not found");
+		}
 
-	// Create the AudioEngine and Sound
-	saudio::AudioEngine::Config audioEngineConfig;
-	auto audioEngine = std::make_unique<saudio::AudioEngine>(*device, audioEngineConfig);
-	if (!audioEngine->good()) {
-		std::cerr << "Failed to Create the AudioEngine" << std::endl;
-		audioEngine = nullptr;
-		device = nullptr;
-		saudio::Context::stop();
-		return -1;
-	}
+		// Create the AudioEngine and Sound
+		saudio::AudioEngine::Config audioEngineConfig;
+		audioEngine = std::make_unique<saudio::AudioEngine>(audioEngineConfig);
+		if (!audioEngine->good()) {
+			throw std::runtime_error("Failed to Create the AudioEngine");
+		}
 
-	auto dataSource = std::make_unique<saudio::FileDataSource>(*audioEngine, "file_example_MP3_1MG.mp3");
-	if (!dataSource->good()) {
-		std::cerr << "Failed to Create the AudioEngine" << std::endl;
-		dataSource = nullptr;
-		audioEngine = nullptr;
-		device = nullptr;
-		saudio::Context::stop();
-		return -1;
-	}
+		dataSource = std::make_unique<saudio::FileDataSource>(*audioEngine, "file_example_MP3_1MG.mp3");
+		if (!dataSource->good()) {
+			throw std::runtime_error("Failed to Create the FileDataSource");
+		}
 
-	auto sound = std::make_unique<saudio::Sound>(audioEngine.get());
-	if (!sound->good()) {
-		std::cerr << "Failed to Create the Sound" << std::endl;
+		sound = std::make_unique<saudio::Sound>(audioEngine.get());
+		if (!sound->good()) {
+			throw std::runtime_error("Failed to Create the Sound");
+		}
+		sound->setLooping(false)
+			.bind(dataSource.get());
+
+		// Run
+		std::cout << "==== START ====" << std::endl;
+		device->addDeviceDataListener(audioEngine.get());
+		device->start();
+
+		bool stop = false;
+		while (!stop) {
+			char option;
+			std::cout << "Options:\n\t1 -> stop test program\n"
+				<< "\t2 -> list devices\n\t3 -> change device\n"
+				<< "\t4 -> play\n\t5 -> pause\n\t6 -> stop\n\t7 -> change loop"
+				<< std::endl;
+			std::cin >> option;
+
+			switch (option) {
+				case '1': {
+					stop = true;
+				} break;
+				case '2': {
+					saudio::Device::DeviceInfo activeDeviceInfo = {};
+					device->getDeviceInfo(activeDeviceInfo);
+
+					std::cout << "Devices:" << std::endl;
+					std::size_t index = 0;
+					for (const auto& deviceInfo : saudio::Device::getDeviceInfos()) {
+						std::cout << "\t" << index++ << ": "
+							<< "\"" << deviceInfo.name << "\""
+							<< " default=" << deviceInfo.isDefault
+							<< " active=" << (activeDeviceInfo.name == deviceInfo.name)
+							<< std::endl;
+					}
+				} break;
+				case '3': {
+					std::size_t deviceIndex = -1;
+					std::cin >> deviceIndex;
+
+					auto infos = saudio::Device::getDeviceInfos();
+					if (deviceIndex < infos.size()) {
+						auto device2 = std::make_unique<saudio::Device>(infos[deviceIndex], audioDeviceConfig);
+						if (!device2->good()) {
+							throw std::runtime_error("Failed to set the audio Device");
+						}
+
+						device->stop();
+						device->removeDeviceDataListener(audioEngine.get());
+						device2->addDeviceDataListener(audioEngine.get());
+						device2->start();
+
+						device = std::move(device2);
+					}
+					else {
+						std::cerr << "Invalid device" << std::endl;
+					}
+				} break;
+				case '4': {
+					sound->play();
+				} break;
+				case '5': {
+					sound->pause();
+				} break;
+				case '6': {
+					sound->stop();
+				} break;
+				case '7': {
+					sound->setLooping(!sound->isLooping());
+				} break;
+				default: {
+					std::cerr << "Invalid option" << std::endl;
+				} break;
+			}
+		}
+		std::cout << "==== END ====" << std::endl;
+
+		// Release resources
 		sound = nullptr;
 		dataSource = nullptr;
+		device->removeDeviceDataListener(audioEngine.get());
 		audioEngine = nullptr;
 		device = nullptr;
 		saudio::Context::stop();
+
+		return 0;
+	}
+	catch (const std::exception& exception) {
+		std::cerr << exception.what() << std::endl;
+
+		// Release resources
+		sound = nullptr;
+		dataSource = nullptr;
+		if (device && audioEngine) {
+			device->removeDeviceDataListener(audioEngine.get());
+		}
+		audioEngine = nullptr;
+		device = nullptr;
+		saudio::Context::stop();
+
 		return -1;
 	}
-	sound->setLooping(false)
-		.bind(dataSource.get());
 
-	// Run
-	std::cout << "==== START ====" << std::endl;
-	bool stop = false;
-	while (!stop) {
-		int option = -1;
-		std::cout << "Options:\n\t1 -> stop test program\n"
-			<< "\t2 -> list devices\n\t3 -> change device\n"
-			<< "\t4 -> play\n\t5 -> pause\n\t6 -> stop\n\t7 -> change loop"
-			<< std::endl;
-		std::cin >> option;
-
-		switch (option) {
-			case 1: {
-				stop = true;
-			} break;
-			case 2: {
-				std::cout << "Devices:" << std::endl;
-				for (const auto& device : saudio::Device::getDeviceInfos()) {
-					std::cout << "\t" << device.name << " " << device.isDefault << std::endl;
-				}
-			} break;
-			case 3: {
-				std::cin >> option;
-				auto infos = saudio::Device::getDeviceInfos();
-				if ((option >= 0) && (option < static_cast<int>(infos.size()))) {
-					auto device2 = std::make_unique<saudio::Device>(infos[option], audioDeviceConfig);
-					if (!device2->good()) {
-						std::cerr << "Failed to set the audio Device" << std::endl;
-						stop = true;
-					}
-					// TODO: update audio engine
-				}
-				else {
-					std::cerr << "Invalid device" << std::endl;
-				}
-			} break;
-			case 4: {
-				sound->play();
-			} break;
-			case 5: {
-				sound->pause();
-			} break;
-			case 6: {
-				sound->stop();
-			} break;
-			case 7: {
-				sound->setLooping(!sound->isLooping());
-			} break;
-		}
-	}
-	std::cout << "==== END ====" << std::endl;
-
-	// Release resources
-	sound = nullptr;
-	dataSource = nullptr;
-	audioEngine = nullptr;
-	device = nullptr;
-	saudio::Context::stop();
-
-	return 0;
 }
